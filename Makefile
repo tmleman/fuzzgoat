@@ -1,7 +1,7 @@
-CC=afl-gcc
+CC=gcc
 DEPS=main.c fuzzgoat.c
 ASAN=-fsanitize=address
-CFLAGS=-I.
+CFLAGS=-I. -Wall -Wextra -Wpedantic
 LIBS=-lm
 
 all: $(DEPS)
