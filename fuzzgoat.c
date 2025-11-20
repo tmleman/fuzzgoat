@@ -77,11 +77,13 @@ typedef struct
 
 static void * default_alloc (size_t size, int zero, void * user_data)
 {
+   (void)user_data;
    return zero ? calloc (1, size) : malloc (size);
 }
 
 static void default_free (void * ptr, void * user_data)
 {
+   (void)user_data;
    free (ptr);
 }
 
@@ -123,8 +125,8 @@ static int new_value (json_state * state,
 
 /******************************************************************************
 	WARNING: Fuzzgoat Vulnerability
-	
-	The line of code below frees the memory block referenced by *top if 
+
+	The line of code below frees the memory block referenced by *top if
 	the length of a JSON array is 0. The program attempts to use that memory
 	block later in the program.
 
@@ -244,9 +246,9 @@ void json_value_free_ex (json_settings * settings, json_value * value)
 
 /******************************************************************************
   WARNING: Fuzzgoat Vulnerability
-  
-  The line of code below incorrectly decrements the value of 
-  value->u.object.length, causing an invalid read when attempting to free the 
+
+  The line of code below incorrectly decrements the value of
+  value->u.object.length, causing an invalid read when attempting to free the
   memory space in the if-statement above.
 
   Diff       - [--value->u.object.length] --> [value->u.object.length--]
@@ -264,7 +266,7 @@ void json_value_free_ex (json_settings * settings, json_value * value)
 
 /******************************************************************************
   WARNING: Fuzzgoat Vulnerability
-  
+
   The code below decrements the pointer to the JSON string if the string
   is empty. After decrementing, the program tries to call mem_free on the
   pointer, which no longer references the JSON string.
@@ -326,7 +328,7 @@ static const long
    flag_next             = 1 << 0,
    flag_reproc           = 1 << 1,
    flag_need_comma       = 1 << 2,
-   flag_seek_value       = 1 << 3, 
+   flag_seek_value       = 1 << 3,
    flag_escaped          = 1 << 4,
    flag_string           = 1 << 5,
    flag_need_colon       = 1 << 6,
@@ -394,7 +396,7 @@ json_value * json_parse_ex (json_settings * settings,
       for (state.ptr = json ;; ++ state.ptr)
       {
          json_char b = (state.ptr == end ? 0 : *state.ptr);
-         
+
          if (flags & flag_string)
          {
             if (!b)
@@ -418,7 +420,7 @@ json_value * json_parse_ex (json_settings * settings,
                   case 't':  string_add ('\t');  break;
                   case 'u':
 
-                    if (end - state.ptr < 4 || 
+                    if (end - state.ptr < 4 ||
                         (uc_b1 = hex_value (*++ state.ptr)) == 0xFF ||
                         (uc_b2 = hex_value (*++ state.ptr)) == 0xFF ||
                         (uc_b3 = hex_value (*++ state.ptr)) == 0xFF ||
@@ -434,7 +436,7 @@ json_value * json_parse_ex (json_settings * settings,
 
                     if ((uchar & 0xF800) == 0xD800) {
                         json_uchar uchar2;
-                        
+
                         if (end - state.ptr < 6 || (*++ state.ptr) != '\\' || (*++ state.ptr) != 'u' ||
                             (uc_b1 = hex_value (*++ state.ptr)) == 0xFF ||
                             (uc_b2 = hex_value (*++ state.ptr)) == 0xFF ||
@@ -448,7 +450,7 @@ json_value * json_parse_ex (json_settings * settings,
                         uc_b1 = (uc_b1 << 4) | uc_b2;
                         uc_b2 = (uc_b3 << 4) | uc_b4;
                         uchar2 = (uc_b1 << 8) | uc_b2;
-                        
+
                         uchar = 0x010000 | ((uchar & 0x3FF) << 10) | (uchar2 & 0x3FF);
                     }
 
@@ -478,7 +480,7 @@ json_value * json_parse_ex (json_settings * settings,
                            string [string_length ++] = 0x80 | ((uchar >> 6) & 0x3F);
                            string [string_length ++] = 0x80 | (uchar & 0x3F);
                         }
-                        
+
                         break;
                     }
 
@@ -528,7 +530,7 @@ json_value * json_parse_ex (json_settings * settings,
                      if (state.first_pass)
                         (*(json_char **) &top->u.object.values) += string_length + 1;
                      else
-                     {  
+                     {
                         top->u.object.values [top->u.object.length].name
                            = (json_char *) top->_reserved.object_mem;
 
@@ -673,7 +675,7 @@ json_value * json_parse_ex (json_settings * settings,
                         continue;
                      }
                      else
-                     { 
+                     {
                         sprintf (error, "%d:%d: Expected : before %c",
                                  state.cur_line, state.cur_col, b);
 
@@ -811,7 +813,7 @@ json_value * json_parse_ex (json_settings * settings,
             switch (top->type)
             {
             case json_object:
-               
+
                switch (b)
                {
                   whitespace:
@@ -830,20 +832,19 @@ json_value * json_parse_ex (json_settings * settings,
                      string_length = 0;
 
                      break;
-                  
+
                   case '}':
 
                      flags = (flags & ~ flag_need_comma) | flag_next;
                      break;
 
                   case ',':
-
                      if (flags & flag_need_comma)
                      {
                         flags &= ~ flag_need_comma;
                         break;
                      }
-
+                  __attribute__((fallthrough));
                   default:
                      sprintf (error, "%d:%d: Unexpected `%c` in object", line_and_col, b);
                      goto e_failed;
@@ -986,7 +987,7 @@ json_value * json_parse_ex (json_settings * settings,
 
             if (top->parent->type == json_array)
                flags |= flag_seek_value;
-               
+
             if (!state.first_pass)
             {
                json_value * parent = top->parent;
