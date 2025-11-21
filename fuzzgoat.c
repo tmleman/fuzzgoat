@@ -257,7 +257,7 @@ void json_value_free_ex (json_settings * settings, json_value * value)
   Triggers   - Invalid free in the above if-statement
 ******************************************************************************/
 
-            value = value->u.object.values [value->u.object.length--].value;
+            value = value->u.object.values [--value->u.object.length].value;
 /****** END vulnerable code **************************************************/
 
             continue;
