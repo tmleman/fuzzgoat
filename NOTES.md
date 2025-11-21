@@ -54,7 +54,6 @@ Notes about results from testing the fuzzgoat build with AddressSanitizer enable
 
 ### 1. Heap Buffer Overflow (Off-by-One)
 
-
 ```console
 ==119475==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x5100000000fa at pc 0x7ef874840c12 bp 0x7ffd2fadfd90 sp 0x7ffd2fadf538
 READ of size 187 at 0x5100000000fa thread T0
@@ -107,3 +106,34 @@ Shadow byte legend (one shadow byte represents 8 application bytes):
 ```
 
 **Root Cause:** In `main.c`, line ~156, `printf("%s\n", file_contents)` expects a null-terminated string. The buffer was allocated with exactly `file_size` bytes without space for the null terminator, causing `printf()` to read 1 byte past the buffer boundary.
+
+### 2. Segmentation Fault in Object Cleanup
+
+**Test Input:** `input-files/validObject` containing `{"":0}`
+
+```console
+AddressSanitizer:DEADLYSIGNAL
+=================================================================
+==427464==ERROR: AddressSanitizer: SEGV on unknown address (pc 0x5e6f14488ae1 bp 0x7ffe8fcb9440 sp 0x7ffe8fcb9420 T0)
+==427464==The signal is caused by a READ memory access.
+==427464==Hint: this fault was caused by a dereference of a high value address (see register values below).  Dissassemble the provided pc to learn which register was used.
+    #0 0x5e6f14488ae1 in json_value_free_ex (/home/tmleman/work/repos/fuzzgoat/fuzzgoat_ASAN+0x4ae1)
+    #1 0x5e6f1448e24d in json_value_free (/home/tmleman/work/repos/fuzzgoat/fuzzgoat_ASAN+0xa24d)
+    #2 0x5e6f14487f78 in main (/home/tmleman/work/repos/fuzzgoat/fuzzgoat_ASAN+0x3f78)
+    #3 0x75e88f229d8f in __libc_start_call_main ../sysdeps/nptl/libc_start_call_main.h:58
+    #4 0x75e88f229e3f in __libc_start_main_impl ../csu/libc-start.c:392
+    #5 0x5e6f144874c4 in _start (/home/tmleman/work/repos/fuzzgoat/fuzzgoat_ASAN+0x34c4)
+
+AddressSanitizer can not provide additional info.
+SUMMARY: AddressSanitizer: SEGV (/home/tmleman/work/repos/fuzzgoat/fuzzgoat_ASAN+0x4ae1) in json_value_free_ex
+==427464==ABORTING
+```
+
+**Root Cause:** Off-by-one array access in `json_value_free_ex()` due to incorrect operator precedence. Post-decrement (`length--`) uses the current value before decrementing, causing out-of-bounds access.
+
+**Location:** `fuzzgoat.c:264`
+```c
+value = value->u.object.values [value->u.object.length--].value;
+```
+
+**Problem:** If `length = 1`, this accesses `values[1]` (out of bounds), then decrements to 0.
