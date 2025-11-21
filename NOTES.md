@@ -45,3 +45,65 @@ fuzzgoat.c:847:19: note: here
 ```
 
 **Analysis:** GCC warnings did not detect the memory vulnerabilities. Suggests memory bugs are logic-level issues, not compiler-detectable patterns.
+
+## Address Sanitizer
+
+Notes about results from testing the fuzzgoat build with AddressSanitizer enabled. Testing was performed using file `test.json`.
+
+**Test Input:** `test.json` (186 bytes)
+
+### 1. Heap Buffer Overflow (Off-by-One)
+
+
+```console
+==119475==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x5100000000fa at pc 0x7ef874840c12 bp 0x7ffd2fadfd90 sp 0x7ffd2fadf538
+READ of size 187 at 0x5100000000fa thread T0
+    #0 0x7ef874840c11 in __interceptor_puts ../../../../src/libsanitizer/sanitizer_common/sanitizer_common_interceptors.inc:1286
+    #1 0x64d9ba78be58 in main (/home/tmleman/work/repos/fuzzgoat/fuzzgoat_ASAN+0x3e58)
+    #2 0x7ef874429d8f in __libc_start_call_main ../sysdeps/nptl/libc_start_call_main.h:58
+    #3 0x7ef874429e3f in __libc_start_main_impl ../csu/libc-start.c:392
+    #4 0x64d9ba78b4c4 in _start (/home/tmleman/work/repos/fuzzgoat/fuzzgoat_ASAN+0x34c4)
+
+0x5100000000fa is located 0 bytes to the right of 186-byte region [0x510000000040,0x5100000000fa)
+allocated by thread T0 here:
+    #0 0x7ef8748b4887 in __interceptor_malloc ../../../../src/libsanitizer/asan/asan_malloc_linux.cpp:145
+    #1 0x64d9ba78bc9e in main (/home/tmleman/work/repos/fuzzgoat/fuzzgoat_ASAN+0x3c9e)
+    #2 0x7ef874429d8f in __libc_start_call_main ../sysdeps/nptl/libc_start_call_main.h:58
+
+SUMMARY: AddressSanitizer: heap-buffer-overflow ../../../../src/libsanitizer/sanitizer_common/sanitizer_common_interceptors.inc:1286 in __interceptor_puts
+Shadow bytes around the buggy address:
+  0x0a207fff7fc0: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x0a207fff7fd0: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x0a207fff7fe0: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x0a207fff7ff0: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x0a207fff8000: fa fa fa fa fa fa fa fa 00 00 00 00 00 00 00 00
+=>0x0a207fff8010: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00[02]
+  0x0a207fff8020: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa
+  0x0a207fff8030: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa
+  0x0a207fff8040: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa
+  0x0a207fff8050: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa
+  0x0a207fff8060: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa
+Shadow byte legend (one shadow byte represents 8 application bytes):
+  Addressable:           00
+  Partially addressable: 01 02 03 04 05 06 07 
+  Heap left redzone:       fa
+  Freed heap region:       fd
+  Stack left redzone:      f1
+  Stack mid redzone:       f2
+  Stack right redzone:     f3
+  Stack after return:      f5
+  Stack use after scope:   f8
+  Global redzone:          f9
+  Global init order:       f6
+  Poisoned by user:        f7
+  Container overflow:      fc
+  Array cookie:            ac
+  Intra object redzone:    bb
+  ASan internal:           fe
+  Left alloca redzone:     ca
+  Right alloca redzone:    cb
+  Shadow gap:              cc
+==119475==ABORTING
+```
+
+**Root Cause:** In `main.c`, line ~156, `printf("%s\n", file_contents)` expects a null-terminated string. The buffer was allocated with exactly `file_size` bytes without space for the null terminator, causing `printf()` to read 1 byte past the buffer boundary.
