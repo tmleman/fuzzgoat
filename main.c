@@ -129,7 +129,8 @@ int main(int argc, char** argv)
                 return 1;
         }
         file_size = filestatus.st_size;
-        file_contents = (char*)malloc(filestatus.st_size);
+        /* Allocating one byte more for null character. */
+        file_contents = (char*)malloc(filestatus.st_size + 1);
         if ( file_contents == NULL) {
                 fprintf(stderr, "Memory error: unable to allocate %d bytes\n", file_size);
                 return 1;
@@ -149,7 +150,7 @@ int main(int argc, char** argv)
                 return 1;
         }
         fclose(fp);
-
+        file_contents[file_size] = '\0';  /* Add null terminator at the end before printing. */
         printf("%s\n", file_contents);
 
         printf("--------------------------------\n\n");
