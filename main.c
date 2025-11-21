@@ -34,8 +34,7 @@
 #include "fuzzgoat.h"
 
 static void print_depth_shift(int depth) {
-  int j;
-  for (j = 0; j < depth; j++) {
+  for (int j = 0; j < depth; j++) {
     printf(" ");
   }
 }
@@ -43,12 +42,11 @@ static void print_depth_shift(int depth) {
 static void process_value(json_value *value, int depth);
 
 static void process_object(json_value *value, int depth) {
-  int length, x;
   if (value == NULL) {
     return;
   }
-  length = value->u.object.length;
-  for (x = 0; x < length; x++) {
+
+  for (unsigned int x = 0; x < value->u.object.length; x++) {
     print_depth_shift(depth);
     printf("object[%d].name = %s\n", x, value->u.object.values[x].name);
     process_value(value->u.object.values[x].value, depth + 1);
@@ -56,13 +54,12 @@ static void process_object(json_value *value, int depth) {
 }
 
 static void process_array(json_value *value, int depth) {
-  int length, x;
   if (value == NULL) {
     return;
   }
-  length = value->u.array.length;
+
   printf("array\n");
-  for (x = 0; x < length; x++) {
+  for (unsigned int x = 0; x < value->u.array.length; x++) {
     process_value(value->u.array.values[x], depth);
   }
 }
@@ -71,9 +68,11 @@ static void process_value(json_value *value, int depth) {
   if (value == NULL) {
     return;
   }
+
   if (value->type != json_object) {
     print_depth_shift(depth);
   }
+
   switch (value->type) {
   case json_none:
     printf("none\n");
@@ -103,13 +102,13 @@ static void process_value(json_value *value, int depth) {
 }
 
 int main(int argc, char **argv) {
-  char *filename;
-  FILE *fp;
+  char *filename = NULL;
+  FILE *fp = NULL;
   struct stat filestatus;
-  int file_size;
-  char *file_contents;
-  json_char *json;
-  json_value *value;
+  long file_size = 0;
+  char *file_contents = NULL;
+  json_char *json = NULL;
+  json_value *value = NULL;
 
   if (argc != 2) {
     fprintf(stderr, "%s <file_json>\n", argv[0]);
@@ -124,11 +123,11 @@ int main(int argc, char **argv) {
   file_size = filestatus.st_size;
   file_contents = (char *)malloc(filestatus.st_size);
   if (file_contents == NULL) {
-    fprintf(stderr, "Memory error: unable to allocate %d bytes\n", file_size);
+    fprintf(stderr, "Memory error: unable to allocate %ld bytes\n", file_size);
     return 1;
   }
 
-  fp = fopen(filename, "rt");
+  fp = fopen(filename, "rte");
   if (fp == NULL) {
     fprintf(stderr, "Unable to open %s\n", filename);
     fclose(fp);
@@ -147,7 +146,7 @@ int main(int argc, char **argv) {
 
   printf("--------------------------------\n\n");
 
-  json = (json_char *)file_contents;
+  json = file_contents;
 
   value = json_parse(json, file_size);
 
