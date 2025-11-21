@@ -73,7 +73,6 @@ static void process_array(json_value* value, int depth)
 
 static void process_value(json_value* value, int depth)
 {
-        int j;
         if (value == NULL) {
                 return;
         }
@@ -112,7 +111,7 @@ int main(int argc, char** argv)
         struct stat filestatus;
         int file_size;
         char* file_contents;
-        json_char* json;
+        json_char const * json;
         json_value* value;
 
         if (argc != 2) {
@@ -135,7 +134,6 @@ int main(int argc, char** argv)
         fp = fopen(filename, "rt");
         if (fp == NULL) {
                 fprintf(stderr, "Unable to open %s\n", filename);
-                fclose(fp);
                 free(file_contents);
                 return 1;
         }
