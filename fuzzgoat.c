@@ -87,10 +87,14 @@ typedef struct {
 } json_state;
 
 static void *default_alloc(size_t size, int zero, void *user_data) {
+  (void)user_data;
   return zero ? calloc(1, size) : malloc(size);
 }
 
-static void default_free(void *ptr, void *user_data) { free(ptr); }
+static void default_free(void *ptr, void *user_data) {
+  (void)user_data;
+  free(ptr);
+}
 
 static void *json_alloc(json_state *state, unsigned long size, int zero) {
   if ((state->ulong_max - state->used_memory) < size)
