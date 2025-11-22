@@ -201,3 +201,23 @@ However, it missed:
 - Use-after-free vulnerabilities
 
 This confirms that **multiple analysis tools are essential** - each tool has different strengths and blind spots.
+
+## Address Sanitizer
+
+**Version:** `Ubuntu clang version 19.1.7` with `-fsanitize=address`
+
+Testing with AddressSanitizer (ASan) using Clang produced the same critical memory safety findings as when using GCC with ASan. This demonstrates that AddressSanitizer's effectiveness is independent of the compiler used.
+
+**Key Findings:**
+
+Both Clang-ASan and GCC-ASan detected:
+- Heap buffer overflow (off-by-one error in `main.c`)
+- Segmentation fault in `json_value_free_ex()` (off-by-one array access)
+- Use-after-free and double-free vulnerabilities
+- Invalid pointer dereferences
+
+**Conclusion:**
+
+AddressSanitizer provides consistent and reliable runtime memory error detection across different compiler toolchains. The choice between Clang and GCC for ASan is primarily a matter of preference or environment constraints - both are equally effective at catching memory safety bugs.
+
+For this project, both compiler+ASan combinations caught bugs that static analysis tools (Cppcheck, clang-tidy) missed, reinforcing the importance of runtime analysis for memory corruption detection.
