@@ -45,8 +45,9 @@ const struct _json_value json_value_none;
 typedef unsigned int json_uchar;
 
 static unsigned char hex_value(json_char c) {
-  if (isdigit(c))
+  if (isdigit(c)) {
     return c - '0';
+  }
 
   switch (c) {
   case 'a':
@@ -73,18 +74,15 @@ static unsigned char hex_value(json_char c) {
 }
 
 typedef struct {
-  unsigned long used_memory;
-
-  unsigned int uint_max;
-  unsigned long ulong_max;
-
   json_settings settings;
-  int first_pass;
-
+  unsigned long used_memory;
+  unsigned long ulong_max;
   const json_char *ptr;
-  unsigned int cur_line, cur_col;
-
-} json_state;
+  unsigned int uint_max;
+  int first_pass;
+  unsigned int cur_line;
+  unsigned int cur_col;
+} __attribute__((packed)) __attribute__((aligned(128))) json_state;
 
 static void *default_alloc(size_t size, int zero, void *user_data) {
   (void)user_data;
@@ -97,8 +95,9 @@ static void default_free(void *ptr, void *user_data) {
 }
 
 static void *json_alloc(json_state *state, unsigned long size, int zero) {
-  if ((state->ulong_max - state->used_memory) < size)
+  if ((state->ulong_max - state->used_memory) < size) {
     return 0;
+  }
 
   if (state->settings.max_memory &&
       (state->used_memory += size) > state->settings.max_memory) {
@@ -110,15 +109,16 @@ static void *json_alloc(json_state *state, unsigned long size, int zero) {
 
 static int new_value(json_state *state, json_value **top, json_value **root,
                      json_value **alloc, json_type type) {
-  json_value *value;
-  int values_size;
+  json_value *value = NULL;
+  unsigned long values_size = 0;
 
   if (!state->first_pass) {
     value = *top = *alloc;
     *alloc = (*alloc)->_reserved.next_alloc;
 
-    if (!*root)
+    if (!*root) {
       *root = value;
+    }
 
     switch (value->type) {
     case json_array:
@@ -155,8 +155,9 @@ static int new_value(json_state *state, json_value **top, json_value **root,
 
     case json_object:
 
-      if (value->u.object.length == 0)
+      if (value->u.object.length == 0) {
         break;
+      }
 
       values_size = sizeof(*value->u.object.values) * value->u.object.length;
 
@@ -194,8 +195,9 @@ static int new_value(json_state *state, json_value **top, json_value **root,
     return 0;
   }
 
-  if (!*root)
+  if (!*root) {
     *root = value;
+  }
 
   value->type = type;
   value->parent = *top;
@@ -205,8 +207,9 @@ static int new_value(json_state *state, json_value **top, json_value **root,
   value->col = state->cur_col;
 #endif
 
-  if (*alloc)
+  if (*alloc) {
     (*alloc)->_reserved.next_alloc = value;
+  }
 
   *alloc = *top = value;
 
@@ -214,10 +217,11 @@ static int new_value(json_state *state, json_value **top, json_value **root,
 }
 
 void json_value_free_ex(json_settings *settings, json_value *value) {
-  json_value *cur_value;
+  json_value *cur_value = NULL;
 
-  if (!value)
+  if (!value) {
     return;
+  }
 
   value->parent = 0;
 
@@ -292,8 +296,8 @@ void json_value_free_ex(json_settings *settings, json_value *value) {
       ******************************************************************************/
 
       if (value->u.string.length == 1) {
-        char *null_pointer = NULL;
-        printf("%d", *null_pointer);
+        void *null_pointer = NULL;
+        printf("%p", null_pointer);
       }
       /****** END vulnerable code
        * **************************************************/
@@ -328,23 +332,26 @@ void json_value_free_ex(json_settings *settings, json_value *value) {
 
 #define line_and_col state.cur_line, state.cur_col
 
-static const long flag_next = 1 << 0, flag_reproc = 1 << 1,
-                  flag_need_comma = 1 << 2, flag_seek_value = 1 << 3,
-                  flag_escaped = 1 << 4, flag_string = 1 << 5,
-                  flag_need_colon = 1 << 6, flag_done = 1 << 7,
-                  flag_num_negative = 1 << 8, flag_num_zero = 1 << 9,
-                  flag_num_e = 1 << 10, flag_num_e_got_sign = 1 << 11,
-                  flag_num_e_negative = 1 << 12, flag_line_comment = 1 << 13,
-                  flag_block_comment = 1 << 14;
+static const unsigned long flag_next = 1 << 0, flag_reproc = 1 << 1,
+                           flag_need_comma = 1 << 2, flag_seek_value = 1 << 3,
+                           flag_escaped = 1 << 4, flag_string = 1 << 5,
+                           flag_need_colon = 1 << 6, flag_done = 1 << 7,
+                           flag_num_negative = 1 << 8, flag_num_zero = 1 << 9,
+                           flag_num_e = 1 << 10, flag_num_e_got_sign = 1 << 11,
+                           flag_num_e_negative = 1 << 12, flag_line_comment = 1 << 13,
+                           flag_block_comment = 1 << 14;
 
 json_value *json_parse_ex(json_settings *settings, const json_char *json,
                           size_t length, char *error_buf) {
   json_char error[json_error_max];
-  const json_char *end;
-  json_value *top, *root, *alloc = 0;
+  const json_char *end = NULL;
+  json_value *top = NULL;
+  json_value *root = NULL;
+  json_value *alloc = NULL;
   json_state state = {0};
-  long flags;
-  long num_digits = 0, num_e = 0;
+  unsigned long flags = 0;
+  long num_digits = 0;
+  long num_e = 0;
   json_int_t num_fraction = 0;
 
   /* Skip UTF-8 BOM
@@ -360,11 +367,13 @@ json_value *json_parse_ex(json_settings *settings, const json_char *json,
 
   memcpy(&state.settings, settings, sizeof(json_settings));
 
-  if (!state.settings.mem_alloc)
+  if (!state.settings.mem_alloc) {
     state.settings.mem_alloc = default_alloc;
+  }
 
-  if (!state.settings.mem_free)
+  if (!state.settings.mem_free) {
     state.settings.mem_free = default_free;
+  }
 
   memset(&state.uint_max, 0xFF, sizeof(state.uint_max));
   memset(&state.ulong_max, 0xFF, sizeof(state.ulong_max));
@@ -373,8 +382,11 @@ json_value *json_parse_ex(json_settings *settings, const json_char *json,
   state.ulong_max -= 8;
 
   for (state.first_pass = 1; state.first_pass >= 0; --state.first_pass) {
-    json_uchar uchar;
-    unsigned char uc_b1, uc_b2, uc_b3, uc_b4;
+    json_uchar uchar = 0;
+    unsigned char uc_b1 = 0;
+    unsigned char uc_b2 = 0;
+    unsigned char uc_b3 = 0;
+    unsigned char uc_b4 = 0;
     json_char *string = 0;
     unsigned int string_length = 0;
 
@@ -431,7 +443,7 @@ json_value *json_parse_ex(json_settings *settings, const json_char *json,
             uchar = (uc_b1 << 8) | uc_b2;
 
             if ((uchar & 0xF800) == 0xD800) {
-              json_uchar uchar2;
+              json_uchar uchar2 = 0;
 
               if (end - state.ptr < 6 || (*++state.ptr) != '\\' ||
                   (*++state.ptr) != 'u' ||

@@ -28,8 +28,8 @@
  * SUCH DAMAGE.
  */
 
-#ifndef _JSON_H
-#define _JSON_H
+#ifndef FUZZGOAT_H
+#define FUZZGOAT_H
 
 #ifndef json_char
 #define json_char char
@@ -68,7 +68,7 @@ typedef struct {
 
   size_t value_extra; /* how much extra space to allocate for values? */
 
-} json_settings;
+} __attribute__((packed)) __attribute__((aligned(64))) json_settings;
 
 #define json_enable_comments 0x01
 
@@ -92,7 +92,7 @@ typedef struct _json_object_entry {
 
   struct _json_value *value;
 
-} json_object_entry;
+} __attribute__((packed)) __attribute__((aligned(32))) json_object_entry;
 
 typedef struct _json_value {
   struct _json_value *parent;
@@ -108,7 +108,7 @@ typedef struct _json_value {
       unsigned int length;
       json_char *ptr; /* null terminated */
 
-    } string;
+    } __attribute__((aligned(16))) string;
 
     struct {
       unsigned int length;
@@ -120,7 +120,7 @@ typedef struct _json_value {
       decltype(values) end() const { return values + length; }
 #endif
 
-    } object;
+    } __attribute__((aligned(16))) object;
 
     struct {
       unsigned int length;
@@ -131,7 +131,7 @@ typedef struct _json_value {
       decltype(values) end() const { return values + length; }
 #endif
 
-    } array;
+    } __attribute__((aligned(16))) array;
 
   } u;
 
@@ -221,7 +221,7 @@ public:
 
 #endif
 
-} json_value;
+} __attribute__((packed)) __attribute__((aligned(64))) json_value;
 
 json_value *json_parse(const json_char *json, size_t length);
 
@@ -240,4 +240,4 @@ void json_value_free_ex(json_settings *settings, json_value *);
 } /* extern "C" */
 #endif
 
-#endif
+#endif /* FUZZGOAT_H */
