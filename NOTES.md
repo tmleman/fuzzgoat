@@ -93,3 +93,111 @@ Ran `clang-tidy main.c --checks=*` to perform comprehensive static analysis.
 Clang-tidy found several code quality issues related to initialization, type safety, and modern C practices. All actionable issues were fixed. The tool did NOT detect the critical bugs (NULL pointer dereference, buffer overflow) that were found by Cppcheck and AddressSanitizer, demonstrating that multiple analysis tools complement each other.
 
 After fixes, only non-applicable warnings remain (3315 total warnings, 3293 from system headers).
+
+### fuzzgoat.c
+
+Ran `clang-tidy fuzzgoat.c --checks=*` to perform comprehensive static analysis.
+
+**Key Findings (Actionable):**
+
+1. **Null Pointer Dereference** - Intentional Vulnerability
+   - Line 296: Dereferencing intentionally NULL pointer in string handling
+   - **Detected by clang-tidy!** This is one of the intentional bugs for fuzzing
+   - Status: Keep as-is (documented vulnerability)
+
+2. **Uninitialized Variables** - Fixed
+   - Variables `value` and `values_size` in `new_value()` function
+   - Variables `cur_value` in `json_value_free_ex()` function
+   - Fixed by initializing at declaration
+
+3. **Function Complexity** - Acknowledged
+   - `json_parse_ex()` has cognitive complexity of 637 (threshold 25)
+   - Large state machine for JSON parsing - inherent complexity
+   - Refactoring would require major redesign
+
+4. **Struct Padding/Alignment** - Noted
+   - `json_state` struct has excessive padding (88 bytes, optimal 24 bytes)
+   - `json_object_entry` and `json_value` structs could be more efficient
+   - FPGA optimization suggestions (altera-struct-pack-align)
+   - Status: Acceptable for this use case, performance not critical
+
+5. **Swappable Parameters** - Noted
+   - `default_free(void *ptr, void *user_data)` - adjacent similar-type parameters
+   - `new_value()` - multiple `json_value **` parameters could be swapped
+   - Status: Acceptable - parameter names are clear
+
+**Findings (Ignored - Not Applicable):**
+
+- **llvmlibc-restrict-system-libc-headers**: System includes not allowed (4 warnings)
+  - `ctype.h`, `math.h`, `stdio.h`, `string.h`
+  - Only relevant for libc/embedded development
+
+- **hicpp-signed-bitwise**: Signed integer with bitwise operators (14 warnings)
+  - Flag constants using `1 << N` pattern
+  - Common C idiom, safe for flag operations
+
+- **cppcoreguidelines-avoid-magic-numbers**: Magic numbers (hex values)
+  - Hex digit values (0x0A through 0x0F, 0xFF)
+  - Self-documenting in context of hex parsing
+
+- **google-readability-braces-around-statements**: Missing braces
+  - Single-statement if/for without braces
+  - Style preference, code is clear as-is
+
+- **altera-unroll-loops**: Loop unrolling suggestions
+  - FPGA-specific, not relevant
+
+- **altera-id-dependent-backward-branch**: ID-dependent loops
+  - FPGA-specific performance warnings
+
+- **readability-identifier-length**: Short parameter names
+  - Single-letter parameters like 'c' in `hex_value()`
+
+**Summary:**
+
+Clang-tidy found 4950 warnings total, but most are style preferences or platform-specific (FPGA) optimizations. The tool **successfully detected the intentional null pointer dereference vulnerability** at line 296, which is a documented bug for fuzzing purposes. 
+
+Key differences from main.c analysis:
+- Much higher complexity (637 vs ~10) due to parser state machine
+- More struct optimization suggestions
+- **Actually detected one of the intentional vulnerabilities**
+
+After considering actionable items, the critical bugs (off-by-one array access, buffer overflow) were still not detected, showing clang-tidy's limitations with logic errors.
+
+### fuzzgoat.h
+
+Ran `clang-tidy fuzzgoat.h --checks=*` for header file analysis.
+
+**Key Findings:**
+
+1. **Reserved Identifiers** - Style Issue
+   - Header guard `_JSON_H` uses reserved identifier (starts with underscore)
+   - Struct names `_json_value`, `_json_object_entry` use reserved identifiers
+   - Recommendation: Use non-reserved names, but common in C libraries
+
+2. **Header Guard Style** - Noted
+   - Should follow format: `HOME_TMLEMAN_WORK_REPOS_FUZZGOAT_FUZZGOAT_H`
+   - Current `_JSON_H` is shorter and more readable
+   - Status: Acceptable - common convention
+
+3. **Struct Padding/Alignment** - Same as fuzzgoat.c
+   - Same FPGA-specific optimization suggestions
+   - Not actionable for this project
+
+**Summary:**
+
+2405 warnings generated, 2385 suppressed (system headers). Remaining warnings are mostly style preferences regarding identifier naming conventions. No critical issues found.
+
+**Overall Clang-tidy Analysis:**
+
+Clang-tidy proved most valuable for:
+- Finding uninitialized variables
+- Detecting type mismatches and narrowing conversions
+- **Detecting one intentional vulnerability (null pointer dereference)**
+
+However, it missed:
+- Off-by-one array access (operator precedence bug)
+- Buffer overflow (missing null terminator)
+- Use-after-free vulnerabilities
+
+This confirms that **multiple analysis tools are essential** - each tool has different strengths and blind spots.
